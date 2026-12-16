@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>香港住屋風水九宮格工具</title>
+<title>香港住屋風水九宮格工具 v7</title>
 <style>
   :root{color-scheme:only light;--bg:#f4f1ea;--card:#fffdf8;--ink:#292524;--muted:#78716c;--line:#e7e0d2;--accent:#b45309}
   *{box-sizing:border-box}
@@ -102,6 +102,7 @@
 
     <h2>九宮一覽（點按編輯）</h2>
     <div id="palaceList"></div>
+
   </aside>
 </main>
 
@@ -272,6 +273,7 @@ $('editColor').oninput=e=>{state.palaces[state.selected].color=e.target.value;re
 $('editLabel').oninput=e=>{state.palaces[state.selected].label=e.target.value;renderList();};
 $('editLabel').onchange=render;
 function resetBox(){
+  $('showBox').checked=true;
   state.box=state.img?{x1:30,y1:state.vbH*0.03,x2:970,y2:state.vbH*0.97}:{x1:120,y1:90,x2:880,y2:600};
   render();
 }
