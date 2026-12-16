@@ -1,0 +1,371 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>香港住屋風水九宮格工具 v6</title>
+<style>
+  :root{color-scheme:only light;--bg:#f4f1ea;--card:#fffdf8;--ink:#292524;--muted:#78716c;--line:#e7e0d2;--accent:#b45309}
+  *{box-sizing:border-box}
+  body{margin:0;font-family:-apple-system,"PingFang HK","Microsoft JhengHei",sans-serif;background:var(--bg);color:var(--ink)}
+  header{padding:16px 20px 4px}
+  h1{font-size:22px;margin:0}
+  header p{margin:6px 0 0;color:var(--muted);font-size:14px;line-height:1.6}
+  main{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:14px;padding:14px 20px 24px;align-items:start}
+  @media(max-width:900px){main{grid-template-columns:1fr;padding:10px}}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px}
+  .toolbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:10px}
+  button,.filebtn{border:1px solid var(--line);background:#fff;color:var(--ink);border-radius:999px;padding:7px 13px;font-size:14px;cursor:pointer}
+  button.on{background:var(--accent);color:#fff;border-color:var(--accent)}
+  input[type=number],input[type=text],select{color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:6px 8px;font-size:14px;background:#fff}
+  input[type=range]{width:100%}
+  svg{width:100%;height:auto;display:block;background:#fff;border:1px solid var(--line);border-radius:10px;touch-action:none}
+  h2{font-size:16px;margin:14px 0 8px}
+  h2:first-child{margin-top:0}
+  label.row{display:block;font-size:13px;color:var(--muted);margin:10px 0 2px}
+  .hint{font-size:12.5px;color:var(--muted);line-height:1.65}
+  .palace-row{display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:8px;cursor:pointer;font-size:14px}
+  .palace-row:hover{background:#f5efe3}
+  .palace-row.sel{background:#fde68a55;outline:1px solid #f59e0b}
+  .dot{width:16px;height:16px;border-radius:4px;flex:none;border:1px solid #0002}
+  .palace-row .dir{width:44px;font-weight:600;flex:none}
+  .palace-row .star{width:52px;flex:none;color:var(--muted)}
+  .editor{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .editor label{font-size:13px;color:var(--muted);display:block}
+  .editor input,.editor select{width:100%;margin-top:3px}
+  input[type=color]{height:36px;padding:2px}
+  ul.notes{margin:6px 0;padding-left:18px;font-size:13.5px;line-height:1.75}
+  .chk{display:flex;gap:6px;align-items:center;font-size:14px;margin:6px 0}
+</style>
+</head>
+<body>
+<header>
+  <h1>香港住屋風水九宮格工具 <span style="color:var(--muted);font-size:14px">v1</span></h1>
+  <p>上載平面圖 → 拉邊界框（四個方向最長點，不計露台／花園）→ 中心點自動定出 → 校正北 → 編輯每宮星曜與位置名稱。</p>
+</header>
+<main>
+  <section class="card">
+    <div class="toolbar">
+      <label class="filebtn">📐 上載平面圖<input id="upload" type="file" accept="image/*" hidden></label>
+      <button id="demoBtn">用示範單位</button>
+      <button id="resetBox">重置邊界框</button>
+      <button id="fullBox">邊界框＝全圖</button>
+      <button id="growBox">放大邊界框</button>
+      <button id="shrinkBox">縮小邊界框</button>
+      <button id="confirmBtn">✓ 確認中心與正北（隱藏邊界框）</button>
+      <button id="exportPng">下載 PNG</button>
+    </div>
+    <svg id="stage" viewBox="0 0 1000 720" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <clipPath id="boxClip"><rect id="clipRect" x="0" y="0" width="10" height="10"/></clipPath>
+        <pattern id="hatch" width="10" height="10" patternTransform="rotate(45)" patternUnits="userSpaceOnUse">
+          <rect width="10" height="10" fill="#00000008"/><line x1="0" y1="0" x2="0" y2="10" stroke="#a8a29e" stroke-width="2"/>
+        </pattern>
+      </defs>
+      <rect x="0" y="0" width="1000" height="2000" fill="#ffffff"/>
+      <g id="baseLayer"></g>
+      <g id="overlayLayer"></g>
+      <g id="handleLayer"></g>
+    </svg>
+    <p class="hint">步驟：①拖邊界框四邊去主體四個方向最長點（花園／露台在框外）②拖「北」箭咀校正北 ③八方扇形會即時自動畫出，不用再按任何掣；確認後按「✓ 確認」隱藏邊界框。拖中心十字＝整框平移；點按任何一宮＝在右邊編輯。缺角位置仍在邊界框之內（斜紋示範），不要把框縮到貼住 L 形。</p>
+  </section>
+
+  <aside class="card">
+    <h2>流年飛星（可再改）</h2>
+    <div style="display:flex;gap:8px;align-items:center">
+      <input id="year" type="number" value="2026" min="1900" max="2100" style="width:90px"> 年
+      <button id="applyYear">套用流年九星</button>
+    </div>
+    <p class="hint" id="yearNote"></p>
+
+    <h2>調整</h2>
+    <label class="row">正北方向（相對圖面向上，順時針為正）：<span id="northVal">0°</span></label>
+    <input id="north" type="range" min="-180" max="180" step="1" value="0">
+    <label class="row">中宮大小（直徑佔短邊比例）：<span id="centreVal">34%</span></label>
+    <input id="centreSize" type="range" min="10" max="60" step="1" value="34">
+    <label class="row">覆蓋層透明度：<span id="opacityVal">38%</span></label>
+    <input id="opacity" type="range" min="10" max="90" step="2" value="38">
+    <label class="chk"><input id="showBox" type="checkbox" checked> 顯示邊界框與中心點</label>
+    <label class="chk"><input id="showLabels" type="checkbox" checked> 顯示宮位標籤</label>
+
+    <h2>編輯選中宮位：<span id="selName">中宮</span></h2>
+    <div class="editor">
+      <label>星曜
+        <select id="editStar"></select>
+      </label>
+      <label>顏色<input id="editColor" type="color"></label>
+      <label style="grid-column:1/-1">位置名稱（例如：正財位、大病位）
+        <input id="editLabel" type="text" placeholder="自訂名稱">
+      </label>
+    </div>
+    <p class="hint">改星曜會帶入預設名稱與顏色，之後可再改名稱。名稱是你的判斷，工具不替你斷吉凶。</p>
+
+    <h2>九宮一覽（點按編輯）</h2>
+    <div id="palaceList"></div>
+
+    <h2>知識修正（重要）</h2>
+    <ul class="notes">
+      <li><b>你張相不是九等分格</b>，而是「中心點放射八方」：八個 45° 扇形 + 中宮圓。九宮等分（3×3）是另一種分宮法，兩者宮位邊界不同，不可混用；本工具按你師父教法，只做放射八方。</li>
+      <li><b>中心點</b>：以主體四個方向最長點作邊界框，框中心即太極點。缺角不縮框、突出部份先判斷是否主體空間；露台、花園、工作平台、天台一般不計，凸窗與僭建／改建部份各派有別，要問師父，不要由程式猜。</li>
+      <li>邊界框中心 ≠ 面積重心。L 形單位兩者可以差很遠；你師父用的是前者，工具預設跟前者。</li>
+      <li><b>方位跟羅盤，不跟圖面</b>：平面圖未必上北下南，要用指南針／屋向校正「正北」角度；風水用磁北，香港磁偏角約西偏 2–3°，精確量度時要留意。</li>
+      <li><b>流年以立春交界</b>（多數玄空派），不是 1 月 1 日。套用年份前先確認你用哪個交界。</li>
+      <li><b>「正財位」不是永遠八白</b>：八運（2004–2023）八白當令；九運（2024–2043）九紫當令、八白退氣。流年星、運盤、宅盤（坐向飛星）是三層，不要疊成一層看。</li>
+      <li>缺角是「該宮缺」，不是「該宮不存在」：先定宮，再論缺角與突出。</li>
+    </ul>
+  </aside>
+</main>
+
+<script>
+const $=id=>document.getElementById(id);
+const DIRS=[
+ {key:'N', name:'正北', off:0},{key:'NE',name:'東北',off:45},
+ {key:'E', name:'正東',off:90},{key:'SE',name:'東南',off:135},
+ {key:'S', name:'正南',off:180},{key:'SW',name:'西南',off:225},
+ {key:'W', name:'正西',off:270},{key:'NW',name:'西北',off:315},
+ {key:'C', name:'中宮',off:null}
+];
+const STARS={
+ 1:{name:'一白貪狼',label:'桃花·文昌',color:'#f2d13d'},
+ 2:{name:'二黑巨門',label:'病符位',color:'#38a3d1'},
+ 3:{name:'三碧祿存',label:'是非位',color:'#7ac74f'},
+ 4:{name:'四綠文曲',label:'文昌位',color:'#c6d92e'},
+ 5:{name:'五黃廉貞',label:'大病位',color:'#2f7fc4'},
+ 6:{name:'六白武曲',label:'偏財位',color:'#b07a5b'},
+ 7:{name:'七赤破軍',label:'破財位',color:'#9b7ed9'},
+ 8:{name:'八白左輔',label:'財位',color:'#f06292'},
+ 9:{name:'九紫右弼',label:'喜慶位',color:'#fb923c'}
+};
+const state={
+  northDeg:0, centreFrac:0.34, opacity:0.38,
+  box:{x1:120,y1:90,x2:880,y2:600}, vbH:720, img:null, imgVer:0, selected:'C',
+  palaces:{}
+};
+DIRS.forEach(d=>state.palaces[d.key]={star:5,label:'',color:'#cccccc'});
+
+function centre(){const b=state.box;return{x:(b.x1+b.x2)/2,y:(b.y1+b.y2)/2};}
+function dirAngle(off){return (state.northDeg+off-90)*Math.PI/180;}
+function rayToBox(c,ang){
+  const b=state.box,dx=Math.cos(ang),dy=Math.sin(ang);let t=1e9;
+  if(dx>1e-6)t=Math.min(t,(b.x2-c.x)/dx); if(dx<-1e-6)t=Math.min(t,(b.x1-c.x)/dx);
+  if(dy>1e-6)t=Math.min(t,(b.y2-c.y)/dy); if(dy<-1e-6)t=Math.min(t,(b.y1-c.y)/dy);
+  return t;
+}
+function esc(s){return String(s).replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));}
+
+function demoBase(){
+  // L-shaped demo flat: missing NE corner inside the box; balcony below box (excluded)
+  return `
+  <polygon points="120,90 620,90 620,240 880,240 880,600 120,600" fill="#faf7f0" stroke="#44403c" stroke-width="5"/>
+  <rect x="620" y="90" width="260" height="150" fill="url(#hatch)" stroke="#a8a29e" stroke-dasharray="6 5"/>
+  <text x="750" y="160" text-anchor="middle" font-size="24" fill="#78716c">缺角（仍計入邊界）</text>
+  <line x1="380" y1="90" x2="380" y2="360" stroke="#a8a29e" stroke-width="3"/>
+  <line x1="120" y1="360" x2="620" y2="360" stroke="#a8a29e" stroke-width="3"/>
+  <line x1="620" y1="360" x2="620" y2="600" stroke="#a8a29e" stroke-width="3"/>
+  <text x="250" y="230" text-anchor="middle" font-size="26" fill="#57534e">睡房</text>
+  <text x="500" y="230" text-anchor="middle" font-size="26" fill="#57534e">廚房</text>
+  <text x="370" y="490" text-anchor="middle" font-size="26" fill="#57534e">客飯廳</text>
+  <text x="750" y="430" text-anchor="middle" font-size="26" fill="#57534e">主人房</text>
+  <rect x="300" y="600" width="400" height="70" fill="url(#hatch)" stroke="#a8a29e" stroke-dasharray="6 5"/>
+  <text x="500" y="645" text-anchor="middle" font-size="24" fill="#78716c">露台（不計入邊界）</text>`;
+}
+
+function labelSVG(x,y,d,p,small){
+  if(!$('showLabels').checked)return '';
+  const fs=small?22:30;
+  return `<g pointer-events="none" text-anchor="middle" font-family="sans-serif">
+    <text x="${x}" y="${y-8}" font-size="${fs+16}" font-weight="700" fill="#1c1917" stroke="#ffffffcc" stroke-width="4" paint-order="stroke">${p.star}</text>
+    <text x="${x}" y="${y+24}" font-size="${fs-4}" fill="#1c1917" stroke="#ffffffcc" stroke-width="4" paint-order="stroke">${esc(d.name)}${p.label?' · '+esc(p.label):''}</text>
+  </g>`;
+}
+
+function render(){
+  const b=state.box,c=centre(),op=state.opacity;
+  $('stage').setAttribute('viewBox',`0 0 1000 ${state.vbH}`);
+  const cr=$('clipRect');
+  cr.setAttribute('x',b.x1);cr.setAttribute('y',b.y1);
+  cr.setAttribute('width',b.x2-b.x1);cr.setAttribute('height',b.y2-b.y1);
+  const baseKey=state.img?'img'+state.imgVer:'demo'+state.imgVer;
+  if(render._baseKey!==baseKey){
+    render._baseKey=baseKey;
+    $('baseLayer').innerHTML=state.img
+      ? `<image href="${state.img}" x="0" y="0" width="1000" height="${state.vbH}" preserveAspectRatio="xMidYMid meet"/>`
+      : demoBase();
+  }
+
+  let ov='';
+  {
+    DIRS.filter(d=>d.off!==null).forEach(d=>{
+      const p=state.palaces[d.key],a0=dirAngle(d.off-22.5),a1=dirAngle(d.off+22.5);
+      let pts=`${c.x},${c.y}`;
+      for(let i=0;i<=9;i++){
+        const a=a0+(a1-a0)*i/9,r=rayToBox(c,a);
+        pts+=` ${c.x+r*Math.cos(a)},${c.y+r*Math.sin(a)}`;
+      }
+      ov+=`<polygon points="${pts}" fill="${p.color}" fill-opacity="${op}" stroke="#44403c" stroke-width="1.6" data-dir="${d.key}" style="cursor:pointer"/>`;
+    });
+    const cr2=state.centreFrac*Math.min(b.x2-b.x1,b.y2-b.y1)/2; // centreFrac = 中宮直徑佔短邊比例
+    const pc=state.palaces.C;
+    ov+=`<circle cx="${c.x}" cy="${c.y}" r="${cr2}" fill="${pc.color}" fill-opacity="${Math.min(0.85,op+0.2)}" stroke="#ffffff" stroke-width="3" data-dir="C" style="cursor:pointer"/>`;
+    DIRS.filter(d=>d.off!==null).forEach(d=>{
+      const a=dirAngle(d.off),dist=Math.max(cr2+46,rayToBox(c,a)*0.7);
+      ov+=labelSVG(c.x+dist*Math.cos(a),c.y+dist*Math.sin(a),d,state.palaces[d.key],false);
+    });
+    ov+=labelSVG(c.x,c.y+6,DIRS[8],pc,true);
+  }
+  $('overlayLayer').innerHTML=ov;
+
+  let hd='';
+  if($('showBox').checked){
+    const na=dirAngle(0),nx=c.x+130*Math.cos(na),ny=c.y+130*Math.sin(na);
+    hd+=`<rect x="${b.x1}" y="${b.y1}" width="${b.x2-b.x1}" height="${b.y2-b.y1}" fill="none" stroke="#b45309" stroke-width="2.5" stroke-dasharray="9 6" pointer-events="none"/>`;
+    hd+=`<line x1="${c.x}" y1="${c.y}" x2="${nx}" y2="${ny}" stroke="#b91c1c" stroke-width="3" pointer-events="none"/>
+         <circle cx="${nx}" cy="${ny}" r="44" fill="transparent" data-drag="north" style="cursor:grab"/>
+         <circle cx="${nx}" cy="${ny}" r="19" fill="#b91c1c" pointer-events="none"/>
+         <text x="${nx}" y="${ny+6}" text-anchor="middle" font-size="17" fill="#fff" pointer-events="none">北</text>`;
+    const pts={nw:[b.x1,b.y1],n:[c.x,b.y1],ne:[b.x2,b.y1],e:[b.x2,c.y],se:[b.x2,b.y2],s:[c.x,b.y2],sw:[b.x1,b.y2],w:[b.x1,c.y]};
+    Object.entries(pts).forEach(([k,[x,y]])=>{
+      hd+=`<circle cx="${x}" cy="${y}" r="44" fill="transparent" data-drag="${k}" style="cursor:grab"/>
+           <circle cx="${x}" cy="${y}" r="17" fill="#fff" stroke="#b45309" stroke-width="3" pointer-events="none"/>`;
+    });
+    hd+=`<g data-drag="centre" style="cursor:move">
+           <circle cx="${c.x}" cy="${c.y}" r="44" fill="transparent"/>
+           <circle cx="${c.x}" cy="${c.y}" r="17" fill="#ffffffdd" stroke="#b45309" stroke-width="3" pointer-events="none"/>
+           <path d="M${c.x-10},${c.y} H${c.x+10} M${c.x},${c.y-10} V${c.y+10}" stroke="#b45309" stroke-width="3"/></g>`;
+  }
+  $('handleLayer').innerHTML=hd;
+  renderList();syncEditor();
+  $('northVal').textContent=state.northDeg+'°';
+  $('centreVal').textContent=Math.round(state.centreFrac*100)+'%';
+  $('opacityVal').textContent=Math.round(state.opacity*100)+'%';
+}
+
+function renderList(){
+  $('palaceList').innerHTML=DIRS.map(d=>{
+    const p=state.palaces[d.key];
+    return `<div class="palace-row ${state.selected===d.key?'sel':''}" data-select="${d.key}">
+      <span class="dot" style="background:${p.color}"></span>
+      <span class="dir">${d.name}</span><span class="star">${p.star} ${STARS[p.star].name.slice(0,2)}</span>
+      <span>${esc(p.label)||'—'}</span></div>`;
+  }).join('');
+  document.querySelectorAll('[data-select]').forEach(el=>el.onclick=()=>{state.selected=el.dataset.select;render();});
+}
+function syncEditor(){
+  const d=DIRS.find(v=>v.key===state.selected),p=state.palaces[state.selected];
+  $('selName').textContent=d.name;
+  $('editStar').value=p.star;$('editColor').value=p.color;$('editLabel').value=p.label;
+}
+
+function applyAnnual(year){
+  // Annual flying star: 2024 centre = 3, decreasing yearly; flies Lo Shu path
+  const centreStar=((3-(year-2024)-1)%9+9)%9+1;
+  const path=['C','NW','W','NE','S','N','SW','E','SE'];
+  path.forEach((key,i)=>{
+    const star=((centreStar-1+i)%9)+1;
+    state.palaces[key]={star,label:STARS[star].label,color:STARS[star].color};
+  });
+  $('yearNote').textContent=`${year} 年流年：中宮 ${centreStar} ${STARS[centreStar].name}（${STARS[centreStar].label}），順飛洛書軌跡。以立春為界；名稱可逐宮改。`;
+  render();
+}
+
+// controls
+$('editStar').innerHTML=Object.entries(STARS).map(([n,s])=>`<option value="${n}">${n} ${s.name}</option>`).join('');
+$('north').oninput=e=>{state.northDeg=+e.target.value;render();};
+$('centreSize').oninput=e=>{state.centreFrac=+e.target.value/100;render();};
+$('opacity').oninput=e=>{state.opacity=+e.target.value/100;render();};
+$('showBox').onchange=render;$('showLabels').onchange=render;
+$('applyYear').onclick=()=>applyAnnual(+$('year').value||2026);
+$('editStar').onchange=e=>{
+  const star=+e.target.value;
+  state.palaces[state.selected]={star,label:STARS[star].label,color:STARS[star].color};render();
+};
+$('editColor').oninput=e=>{state.palaces[state.selected].color=e.target.value;render();};
+$('editLabel').oninput=e=>{state.palaces[state.selected].label=e.target.value;renderList();};
+$('editLabel').onchange=render;
+function resetBox(){
+  state.box=state.img?{x1:30,y1:state.vbH*0.03,x2:970,y2:state.vbH*0.97}:{x1:120,y1:90,x2:880,y2:600};
+  render();
+}
+function freshStart(){
+  // new plan = new measurement: show the box again, north back to up
+  $('showBox').checked=true;$('showLabels').checked=true;
+  state.northDeg=0;$('north').value=0;state.selected='C';
+  resetBox();
+}
+$('resetBox').onclick=resetBox;
+$('fullBox').onclick=()=>{state.box={x1:0,y1:0,x2:1000,y2:state.vbH};$('showBox').checked=true;render();};
+function scaleBox(f){
+  const c=centre(),b=state.box;
+  b.x1=c.x-(c.x-b.x1)*f;b.x2=c.x+(b.x2-c.x)*f;
+  b.y1=c.y-(c.y-b.y1)*f;b.y2=c.y+(b.y2-c.y)*f;
+  $('showBox').checked=true;render();
+}
+$('growBox').onclick=()=>scaleBox(1.08);
+$('shrinkBox').onclick=()=>scaleBox(0.92);
+$('confirmBtn').onclick=()=>{$('showBox').checked=false;render();};
+$('demoBtn').onclick=()=>{state.img=null;state.imgVer++;state.vbH=720;freshStart();};
+$('upload').onchange=e=>{
+  const f=e.target.files[0];if(!f)return;
+  const rd=new FileReader();
+  rd.onload=()=>{
+    const img=new Image();
+    img.onload=()=>{state.img=rd.result;state.imgVer++;state.vbH=Math.max(320,Math.min(4000,1000*img.height/img.width));freshStart();};
+    img.src=rd.result;
+  };
+  rd.readAsDataURL(f);
+  e.target.value='';
+};
+$('exportPng').onclick=()=>{
+  const clone=$('stage').cloneNode(true);
+  clone.querySelector('#handleLayer').innerHTML='';
+  clone.setAttribute('xmlns','http://www.w3.org/2000/svg');
+  const url=URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(clone)],{type:'image/svg+xml'}));
+  const img=new Image();
+  img.onload=()=>{
+    const cv=document.createElement('canvas');cv.width=1600;cv.height=1600*state.vbH/1000;
+    cv.getContext('2d').drawImage(img,0,0,cv.width,cv.height);
+    const a=document.createElement('a');a.download='fengshui-jiugong.png';a.href=cv.toDataURL('image/png');a.click();
+    URL.revokeObjectURL(url);
+  };
+  img.src=url;
+};
+
+// dragging
+let drag=null;
+function svgPos(e){
+  const r=$('stage').getBoundingClientRect();
+  return{x:(e.clientX-r.left)/r.width*1000,y:(e.clientY-r.top)/r.height*state.vbH};
+}
+$('stage').addEventListener('pointerdown',e=>{
+  const t=e.target.closest('[data-drag],[data-dir]');
+  if(!t)return;
+  if(t.dataset.dir&&!t.dataset.drag){state.selected=t.dataset.dir;render();return;}
+  const p=svgPos(e),c=centre();
+  drag={kind:t.dataset.drag,start:p,box:{...state.box},cx:c.x,cy:c.y};
+  $('stage').setPointerCapture(e.pointerId);
+});
+$('stage').addEventListener('pointermove',e=>{
+  if(!drag)return;
+  const p=svgPos(e),b=state.box,ob=drag.box,dx=p.x-drag.start.x,dy=p.y-drag.start.y;
+  const min=120;
+  if(drag.kind==='centre'){b.x1=ob.x1+dx;b.x2=ob.x2+dx;b.y1=ob.y1+dy;b.y2=ob.y2+dy;}
+  else if(drag.kind==='north'){
+    state.northDeg=Math.round(Math.atan2(p.x-drag.cx,-(p.y-drag.cy))*180/Math.PI);
+    $('north').value=state.northDeg;
+  }else{
+    if(drag.kind.includes('w'))b.x1=Math.min(ob.x1+dx,ob.x2-min);
+    if(drag.kind.includes('e'))b.x2=Math.max(ob.x2+dx,ob.x1+min);
+    if(drag.kind.includes('n'))b.y1=Math.min(ob.y1+dy,ob.y2-min);
+    if(drag.kind.includes('s'))b.y2=Math.max(ob.y2+dy,ob.y1+min);
+    // 'n'/'s'/'e'/'w' edge handles: the includes() checks above would
+    // misfire for 'ne'/'se' etc. only in the intended combined way.
+  }
+  render();
+});
+$('stage').addEventListener('pointerup',()=>drag=null);
+$('stage').addEventListener('pointercancel',()=>drag=null);
+
+applyAnnual(2026);
+</script>
+</body>
+</html>
